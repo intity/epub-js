@@ -1,4 +1,5 @@
 import assert from "assert";
+import JSZip from "jszip";
 import Book from "../src/book";
 import CustomVM from "./manager";
 
@@ -97,6 +98,59 @@ describe("Rendition", function () {
       assert.equal(section.idref, "s3");
       assert.equal(section.href, "xhtml/mathml.xhtml");
       assert.equal(section.url, url("/assets/handbook/EPUB/xhtml/mathml.xhtml"));
+    });
+  });
+  describe("vertical pagination", () => {
+    it("should display anchors on later vertical pages in continuous mode", async () => {
+      const archive = new JSZip();
+      archive.file("mimetype", "application/epub+zip");
+      archive.file("META-INF/container.xml", `
+        <container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+          <rootfiles>
+            <rootfile full-path="book.opf" media-type="application/oebps-package+xml"/>
+          </rootfiles>
+        </container>`);
+      archive.file("book.opf", `
+        <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+          <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+            <dc:identifier id="id">vertical-anchor-test</dc:identifier>
+            <dc:title>Vertical anchor test</dc:title>
+            <dc:language>en</dc:language>
+          </metadata>
+          <manifest>
+            <item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/>
+          </manifest>
+          <spine><itemref idref="chapter"/></spine>
+        </package>`);
+      archive.file("chapter.xhtml", `
+        <html xmlns="http://www.w3.org/1999/xhtml">
+          <head>
+            <title>Chapter</title>
+            <style>p { block-size: 300px; margin: 0; break-inside: avoid; }</style>
+          </head>
+          <body>
+            <p>First page.</p>
+            <p id="target">Second page.</p>
+          </body>
+        </html>`);
+      const book = new Book(await archive.generateAsync({ type: "arraybuffer" }));
+      const viewport = document.body.appendChild(document.createElement("div"));
+      const vertical = book.renderTo(viewport, {
+        manager: "continuous",
+        flow: "paginated",
+        spread: "none",
+        writingMode: "vertical-rl",
+        width: 360,
+        height: 540
+      });
+      try {
+        await vertical.display();
+        await vertical.display("chapter.xhtml#target");
+        assert.strictEqual(vertical.manager.views.container.scrollTop, vertical.layout.delta);
+      } finally {
+        book.destroy();
+        viewport.remove();
+      }
     });
   });
   describe("#next()", () => {

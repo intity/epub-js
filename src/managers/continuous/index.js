@@ -100,7 +100,12 @@ class ContinuousViewManager extends DefaultViewManager {
     let distX = 0, distY = 0;
 
     if (this.paginated) {
-      distX = Math.floor(offset.left / this.layout.delta) * this.layout.delta;
+      const pageSize = this.layout.delta;
+      if (this.layout.axis === AXIS.V) {
+        distY = Math.floor(offset.top / pageSize) * pageSize;
+      } else {
+        distX = Math.floor(offset.left / pageSize) * pageSize;
+      }
     } else {
       distY = offset.top;
     }
